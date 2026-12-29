@@ -10,7 +10,6 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.widget.Toast;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -21,13 +20,12 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Locale;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Yeni sürümü GitHub'daki sürüm sayfasından bulur, indirir ve Android'in kurulum ekranını açar. */
 final class Guncelleme {
-    private static final String DEPO = "SsSalih/muhasabe";
-    private static final Pattern ETIKET = Pattern.compile("v(\\d+\\.\\d+\\.(\\d+))");
+    private static final String SAYFA = "https://github.com/SsSalih/muhasabe/releases/";
+    private static final Pattern SURUM = Pattern.compile("\\d+\\.\\d+\\.\\d+"), OZET = Pattern.compile("[0-9a-f]{64}");
 
     interface Ilerleme { void yuzde(int y); }
 
@@ -43,27 +41,23 @@ final class Guncelleme {
 
     /** Daha yeni sürüm yoksa null döner. Ağ çağrısıdır, ana iş parçacığında çalıştırılmaz. */
     static Guncelleme ara(Context c) throws Exception {
-        HttpURLConnection b = ac("https://api.github.com/repos/" + DEPO + "/releases/latest");
+        // Sürüm bilgisi her yayına eklenen küçük dosyadan okunur. GitHub API'sinin saatlik sınırı burada yoktur.
+        HttpURLConnection b = ac(SAYFA + "latest/download/surum.json");
         JSONObject j;
         try {
-            b.setRequestProperty("Accept", "application/vnd.github+json");
+            b.setUseCaches(false);
             if (b.getResponseCode() != 200) throw new IOException("GitHub " + b.getResponseCode());
             ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] t = new byte[8192];
+            byte[] t = new byte[4096];
             int n;
-            try (InputStream i = b.getInputStream()) { while ((n = i.read(t)) > 0) { o.write(t, 0, n); if (o.size() > 1 << 20) throw new IOException("Yanıt çok büyük"); } }
+            try (InputStream i = b.getInputStream()) { while ((n = i.read(t)) > 0) { o.write(t, 0, n); if (o.size() > 65536) throw new IOException("Yanıt çok büyük"); } }
             j = new JSONObject(o.toString("UTF-8"));
         } finally { b.disconnect(); }
-        Matcher m = ETIKET.matcher(j.getString("tag_name"));
-        if (!m.matches() || Long.parseLong(m.group(2)) <= kurulu(c).versionCode) return null;
-        JSONArray d = j.getJSONArray("assets");
-        for (int i = 0; i < d.length(); i++) {
-            JSONObject a = d.getJSONObject(i);
-            String adres = a.getString("browser_download_url"), ozet = a.optString("digest", "");
-            if (a.getString("name").endsWith(".apk") && adres.startsWith("https://github.com/" + DEPO + "/releases/download/") && ozet.startsWith("sha256:"))
-                return new Guncelleme(m.group(1), adres, ozet.substring(7).toLowerCase(Locale.ROOT), a.getLong("size"));
-        }
-        return null;
+        String surum = j.getString("surum"), ozet = j.getString("sha256");
+        long boyut = j.getLong("boyut");
+        if (!SURUM.matcher(surum).matches() || !OZET.matcher(ozet).matches() || boyut <= 0) throw new IOException("Sürüm bilgisi bozuk");
+        if (j.getLong("no") <= kurulu(c).versionCode) return null;
+        return new Guncelleme(surum, SAYFA + "download/v" + surum + "/atolye-muhasebe.apk", ozet, boyut);
     }
 
     private static HttpURLConnection ac(String url) throws IOException {

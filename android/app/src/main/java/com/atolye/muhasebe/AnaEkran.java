@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
@@ -52,6 +53,7 @@ public class AnaEkran extends Activity {
     private boolean hataVar, iniyor;
     private LinearLayout serit;
     private Guncelleme yeni;
+    private int kalanDeneme;
     private long sonDenetim = -DENETIM_ARASI;
 
     @Override
@@ -290,7 +292,7 @@ public class AnaEkran extends Activity {
     // ---- güncelleme
     @Override protected void onResume() {
         super.onResume();
-        if (SystemClock.elapsedRealtime() - sonDenetim >= DENETIM_ARASI) guncellemeBak(false);
+        if (SystemClock.elapsedRealtime() - sonDenetim >= DENETIM_ARASI) { kalanDeneme = 5; guncellemeBak(false); }
     }
 
     private void guncellemeBak(boolean elle) {
@@ -299,11 +301,13 @@ public class AnaEkran extends Activity {
         new Thread(() -> {
             Guncelleme g = null;
             boolean hata = false;
-            try { g = Guncelleme.ara(this); } catch (Exception e) { hata = true; }
+            try { g = Guncelleme.ara(this); } catch (Exception e) { hata = true; Log.w("Atolye", "Güncelleme denetlenemedi", e); }
             Guncelleme bulunan = g;
             boolean olmadi = hata;
             runOnUiThread(() -> {
                 if (isDestroyed() || iniyor) return;
+                // İnternet henüz bağlanmamış olabilir, yarım dakika sonra yeniden bakılır.
+                if (olmadi && !elle && kalanDeneme-- > 0) kok.postDelayed(() -> { if (!isDestroyed()) guncellemeBak(false); }, 30000);
                 if (bulunan != null) { yeni = bulunan; seritYaz("Güncelleme mevcut: " + yeni.surum, "Güncelle"); }
                 else if (elle) bildir(olmadi ? "Güncelleme denetlenemedi. İnternetini kontrol et." : "Uygulama güncel: " + Guncelleme.kurulu(this).versionName);
             });
@@ -336,7 +340,7 @@ public class AnaEkran extends Activity {
         seritYaz("İndiriliyor…", null);
         new Thread(() -> {
             boolean oldu = false;
-            try { g.indirKur(getApplicationContext(), y -> runOnUiThread(() -> { if (iniyor) seritYaz("İndiriliyor… %" + y, null); })); oldu = true; } catch (Exception e) { /* aşağıda söylenir */ }
+            try { g.indirKur(getApplicationContext(), y -> runOnUiThread(() -> { if (iniyor) seritYaz("İndiriliyor… %" + y, null); })); oldu = true; } catch (Exception e) { Log.w("Atolye", "Güncelleme indirilemedi", e); }
             boolean tamam = oldu;
             runOnUiThread(() -> {
                 iniyor = false;

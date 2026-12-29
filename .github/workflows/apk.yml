@@ -54,6 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.$SURUM_NO" atolye-muhasebe.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+          printf '{"no":%s,"surum":"1.0.%s","sha256":"%s","boyut":%s}' "$SURUM_NO" "$SURUM_NO" "$(sha256sum atolye-muhasebe.apk | cut -d' ' -f1)" "$(stat -c %s atolye-muhasebe.apk)" > surum.json
+          gh release create "v1.0.$SURUM_NO" atolye-muhasebe.apk surum.json -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
             --title "Atölye Muhasebe 1.0.$SURUM_NO" \
             --notes "Android uygulaması. Aşağıdaki atolye-muhasebe.apk dosyasını indirip kur. Uygulama yüklüyse güncelleme kendiliğinden haber verilir, eski sürümü silmek gerekmez."
