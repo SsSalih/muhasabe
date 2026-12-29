@@ -139,7 +139,7 @@ test('İkinci sürümde teslim edilmiş işe kapanış günü yazılır', () => 
     const db = veritabaniAc(yol), k = { id: H.kullaniciEkle(db, { ad: 'Kemal', sifre: 'deneme-123' }).id }, m = D.musteriEkle(db, k, { ad: 'Elif' }).id;
     const g = { musteri_id: m, ad: 'Dolap', birim: 'm²', miktar: 1, fiyat: 100, fatura: 'yok', durum: 'Onaylandı', baslangic: ONCE + '-01', taksitler: [{ tarih: B, tutar: 100 }] };
     const a = D.isEkle(db, k, g).id, b = D.isEkle(db, k, g).id; D.durumDegistir(db, k, a, { durum: 'Teslim edildi', surum: 1 });
-    db.exec('ALTER TABLE is_kaydi DROP COLUMN kapanis; ALTER TABLE sabit_gider DROP COLUMN kalem; ALTER TABLE ekstra_gider DROP COLUMN kalem; DROP TABLE usta_odeme; DROP TABLE usta_isi; DROP TABLE usta; ALTER TABLE alis DROP COLUMN acilis; ALTER TABLE malzeme DROP COLUMN silindi; ALTER TABLE tedarikci DROP COLUMN silindi; PRAGMA user_version=2;'); db.close();
+    db.exec('ALTER TABLE is_kaydi DROP COLUMN kapanis; ALTER TABLE sabit_gider DROP COLUMN kalem; ALTER TABLE ekstra_gider DROP COLUMN kalem; ALTER TABLE sabit_gider DROP COLUMN hatirlat; ALTER TABLE ekstra_gider DROP COLUMN hatirlat; DROP TABLE usta_odeme; DROP TABLE usta_isi; DROP TABLE usta; ALTER TABLE alis DROP COLUMN acilis; ALTER TABLE malzeme DROP COLUMN silindi; ALTER TABLE tedarikci DROP COLUMN silindi; PRAGMA user_version=2;'); db.close();
     const y = veritabaniAc(yol), l = D.hepsi(y).isler; assert.equal(l.find(i => i.id === a).kapanis, B); assert.equal(l.find(i => i.id === b).kapanis, null); y.close();
   } finally { rmSync(kl, { recursive: true, force: true }); }
 });
@@ -174,4 +174,16 @@ test('Malzeme fiyatıyla tek seferde eklenir, aylık harcama doğru çıkar', ()
   D.alisEkle(db, k, { malzeme_id: mal, miktar: 1, toplam_fiyat: 5000, kdv_orani: 0, tarih: B }); D.alisEkle(db, k, { malzeme_id: mal, acilis: true, miktar: 1, birim_fiyat: 9900, kdv_orani: 0, tarih: B }); al({ tarih: ONCE + '-10', kdv_orani: 0 });
   v = veri(); assert.deepEqual([O.alisAy(v, AY).toplam, O.alisAy(v, AY).borc, O.alisAy(v, ONCE).toplam], [265000, 260000, 2000000]);
   assert.throws(() => dene(() => D.alisEkle(db, k, g)), /zaten kayıtlı/); D.alisIptal(db, k, a, { neden: 'Silindi' }); assert.equal(O.alisAy(veri(), AY).toplam, 5000);
+});
+
+test('Ödeme günü bildirimi: yalnızca istenen ve ödenmemiş olanlar', () => {
+  const { db, k, veri } = kur(), gun = Number(B.slice(8)), ek = { tutar: 50000, tarih: B, odendi: false, son_odeme: B }, l = () => O.hatirlatmalar(veri()), bugunku = () => l().filter(x => x.tarih === B).map(x => x.ad);
+  const s = D.sabitEkle(db, k, { ad: 'Kredi kartı', kalem: 'kredikarti', siklik: 'aylik', gun, baslangic_ay: AY, tutar: 1200000, hatirlat: true }).id, sessiz = D.sabitEkle(db, k, { ad: 'Kira', siklik: 'aylik', gun, baslangic_ay: AY, tutar: 100 }).id;
+  const e = D.ekstraEkle(db, k, { ...ek, ad: 'Tamir', hatirlat: true }).id; D.ekstraEkle(db, k, { ...ek, ad: 'Yakıt', hatirlat: false }); D.ekstraEkle(db, k, { ...ek, ad: 'Yemek', odendi: true, hatirlat: true });
+  const u = D.ustaEkle(db, k, { ad: 'Hasan', meslek: 'Boyacı' }).id, ui = { usta_id: u, ad: 'Lake', tutar: 30000, tarih: B, hatirlat: true }; D.ustaIsiEkle(db, k, { ...ui, son_odeme: B }); const gunsuz = D.ustaIsiEkle(db, k, ui).id;
+  assert.deepEqual(bugunku().sort(), ['Hasan, Lake', 'Kredi kartı', 'Tamir']); assert.deepEqual(l().find(x => x.ad === 'Kredi kartı'), { no: `s${s}-${B}`, tarih: B, ad: 'Kredi kartı', tutar: '12.000 TL' });
+  assert.ok(l().some(x => x.ad === 'Kredi kartı' && x.tarih > B), 'gelecek ay da listede');
+  D.sabitOde(db, k, s, { donem: AY, tutar: 1200000, tarih: B }); D.ekstraOde(db, k, e, { tarih: B }); D.ustaOde(db, k, u, { tutar: 60000, tarih: B, yontem: 'Nakit' }); assert.deepEqual(bugunku(), []);
+  D.hatirlatYaz(db, k, { tur: 'sabit', id: sessiz, hatirlat: true }); assert.deepEqual(bugunku(), ['Kira']); D.hatirlatYaz(db, k, { tur: 'sabit', id: sessiz, hatirlat: false }); assert.deepEqual(bugunku(), []);
+  hata(() => D.hatirlatYaz(db, k, { tur: 'usta', id: gunsuz, hatirlat: true }), /son ödeme günü yok/); hata(() => D.hatirlatYaz(db, k, { tur: 'constructor', id: 1 }), /geçersiz/);
 });

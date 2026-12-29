@@ -205,7 +205,7 @@ const kalemAl = v => ozelKalem(v) ? '*' + metin(v.slice(1), 'Kalem adı', { zoru
 
 // ---- sabit gider
 export function sabitEkle(db, kisi, g) {
-  const siklik = biri(g.siklik, ['aylik', 'yillik'], 'Sıklık'), v = { kalem: kalemAl(g.kalem), ad: metin(g.ad, 'Gider adı', { zorunlu: true }), siklik, gun: gunAl(g.gun), ay: siklik === 'yillik' ? ayNo(g.ay) : null, baslangic_ay: ayAl(g.baslangic_ay, 'Başlangıç ayı') }, tutar = para(g.tutar, 'Tutar');
+  const siklik = biri(g.siklik, ['aylik', 'yillik'], 'Sıklık'), v = { kalem: kalemAl(g.kalem), ad: metin(g.ad, 'Gider adı', { zorunlu: true }), siklik, gun: gunAl(g.gun), ay: siklik === 'yillik' ? ayNo(g.ay) : null, baslangic_ay: ayAl(g.baslangic_ay, 'Başlangıç ayı'), hatirlat: g.hatirlat === true ? 1 : 0 }, tutar = para(g.tutar, 'Tutar');
   const id = ekle(db, 'sabit_gider', kisi, v);
   db.prepare('INSERT INTO sabit_tutar VALUES (?,?,?)').run(id, v.baslangic_ay, tutar);
   yaz(db, kisi, 'sabit_gider', id, 'Eklendi', { ...v, tutar });
@@ -216,7 +216,7 @@ const ayNo = v => Number.isInteger(v) && v >= 1 && v <= 12 ? v : dur('Ödeme ay�
 // Yeni tutar seçilen aydan başlar, önceki ayların gideri değişmez.
 export function sabitGuncelle(db, kisi, id, g) {
   const eski = bul(db, 'sabit_gider', id, 'Gider'); surumBak(eski, g);
-  const kalem = kalemAl(g.kalem ?? eski.kalem), ad = metin(g.ad, 'Gider adı', { zorunlu: true }), gun = gunAl(g.gun), ay = eski.siklik === 'yillik' ? ayNo(g.ay) : null, bitis = g.bitis_ay ? ayAl(g.bitis_ay, 'Bitiş ayı') : null;
+  const kalem = kalemAl(g.kalem ?? eski.kalem), ad = metin(g.ad, 'Gider adı', { zorunlu: true }), gun = gunAl(g.gun), ay = eski.siklik === 'yillik' ? ayNo(g.ay) : null, bitis = g.bitis_ay ? ayAl(g.bitis_ay, 'Bitiş ayı') : null, hatirlat = g.hatirlat == null ? eski.hatirlat : g.hatirlat === true ? 1 : 0;
   if (bitis && bitis < eski.baslangic_ay) dur('Bitiş ayı başlangıçtan önce olamaz.');
   if (bitis && db.prepare('SELECT 1 FROM gider_odeme WHERE gider_id = ? AND donem > ? AND iptal_zaman IS NULL').get(id, bitis)) dur('Bitiş ayından sonraya ait ödeme var. Önce onu iptal et.');
   if (g.tutar != null) {
@@ -225,7 +225,7 @@ export function sabitGuncelle(db, kisi, id, g) {
     db.prepare('DELETE FROM sabit_tutar WHERE gider_id = ? AND ay >= ?').run(id, basla);
     db.prepare('INSERT INTO sabit_tutar VALUES (?,?,?)').run(id, basla, t);
   }
-  db.prepare('UPDATE sabit_gider SET kalem=?, ad=?, gun=?, ay=?, bitis_ay=?, surum=surum+1 WHERE id=?').run(kalem, ad, gun, ay, bitis, id);
+  db.prepare('UPDATE sabit_gider SET kalem=?, ad=?, gun=?, ay=?, bitis_ay=?, hatirlat=?, surum=surum+1 WHERE id=?').run(kalem, ad, gun, ay, bitis, hatirlat, id);
   yaz(db, kisi, 'sabit_gider', id, 'Değiştirildi', { eski, yeni: { kalem, ad, gun, ay, bitis, tutar: g.tutar, tutar_ay: g.tutar_ay } });
   return { id };
 }
@@ -244,7 +244,7 @@ export const giderOdemeIptal = (db, kisi, id, g) => iptalEt(db, kisi, 'gider_ode
 // ---- ekstra gider ve işe özel gider
 export function ekstraEkle(db, kisi, g) {
   const is = g.is_id ? maliyetliIs(db, g.is_id) : null, t = gecmisTarih(g.tarih, 'Gider tarihi');
-  const v = { is_id: is?.id ?? null, kalem: kalemAl(g.kalem), ad: metin(g.ad, 'Gider adı', { zorunlu: true }), tutar: para(g.tutar, 'Tutar'), tarih: t, son_odeme: g.odendi ? null : tarih(g.son_odeme, 'Son ödeme günü'), odeme_tarihi: g.odendi ? t : null };
+  const v = { is_id: is?.id ?? null, kalem: kalemAl(g.kalem), ad: metin(g.ad, 'Gider adı', { zorunlu: true }), tutar: para(g.tutar, 'Tutar'), tarih: t, son_odeme: g.odendi ? null : tarih(g.son_odeme, 'Son ödeme günü'), odeme_tarihi: g.odendi ? t : null, hatirlat: !g.odendi && g.hatirlat === true ? 1 : 0 };
   const id = ekle(db, 'ekstra_gider', kisi, v);
   yaz(db, kisi, is ? 'is' : 'ekstra_gider', is?.id ?? id, is ? 'İşe gider yazıldı' : 'Eklendi', { ad: v.ad, tutar: v.tutar });
   return { id };
@@ -257,6 +257,15 @@ export function ekstraOde(db, kisi, id, g) {
   return { id };
 }
 export const ekstraIptal = (db, kisi, id, g) => iptalEt(db, kisi, 'ekstra_gider', id, g, 'Gider');
+
+// Ödeme günü bildirimi sonradan açılıp kapatılabilir. Bütün kullanıcıların telefonuna gider.
+const HATIRLAT = { sabit: 'sabit_gider', ekstra: 'ekstra_gider', usta: 'usta_isi' };
+export function hatirlatYaz(db, kisi, g) {
+  const tablo = Object.hasOwn(HATIRLAT, g.tur) ? HATIRLAT[g.tur] : dur('Kayıt türü geçersiz.'), k = bul(db, tablo, g.id, 'Kayıt'), acik = g.hatirlat === true;
+  if (acik && tablo === 'usta_isi' && !k.son_odeme) dur('Bu işin son ödeme günü yok.');
+  db.prepare(`UPDATE ${tablo} SET hatirlat = ? WHERE id = ?`).run(acik ? 1 : 0, k.id);
+  yaz(db, kisi, tablo, k.id, acik ? 'Bildirim açıldı' : 'Bildirim kapatıldı', { ad: k.ad }); return { id: k.id };
+}
 
 // ---- malzeme ve tedarikçi
 const adTek = (db, tablo, ad, id = 0) => { if (db.prepare(`SELECT 1 FROM ${tablo} WHERE anahtar = ? AND id <> ?`).get(anahtarYap(ad), id)) dur('Bu ad zaten kayıtlı.', 409); };
@@ -355,7 +364,7 @@ const ustaBorc = (db, id) => { const t = x => db.prepare(`SELECT COALESCE(SUM(tu
 export const ustaSil = (db, kisi, id) => { borcYok(ustaBorc(db, id), 'Bu ustaya'); return gizle(db, kisi, 'usta', id, 'Usta'); };
 export function ustaIsiEkle(db, kisi, g) {
   const u = bul(db, 'usta', g.usta_id, 'Usta'), is = g.is_id ? maliyetliIs(db, g.is_id) : null, t = gecmisTarih(g.tarih, 'Tarih'), tutar = para(g.tutar, 'Tutar'), odenen = g.odenen ? para(g.odenen, 'Peşin verilen') : 0;
-  const v = { usta_id: u.id, is_id: is?.id ?? null, ad: metin(g.ad, 'Yaptırılan iş', { zorunlu: true }), tutar, tarih: t, son_odeme: g.son_odeme ? tarih(g.son_odeme, 'Son ödeme günü') : null };
+  const v = { usta_id: u.id, is_id: is?.id ?? null, ad: metin(g.ad, 'Yaptırılan iş', { zorunlu: true }), tutar, tarih: t, son_odeme: g.son_odeme ? tarih(g.son_odeme, 'Son ödeme günü') : null, hatirlat: g.son_odeme && g.hatirlat === true ? 1 : 0 };
   if (odenen > tutar) dur('Peşin verilen, işin tutarından fazla olamaz.');
   const id = ekle(db, 'usta_isi', kisi, v);
   if (odenen) ekle(db, 'usta_odeme', kisi, { usta_id: u.id, usta_isi_id: id, tarih: t, tutar: odenen, yontem: biri(g.yontem, YONTEMLER, 'Ödeme şekli') });

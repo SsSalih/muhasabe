@@ -25,6 +25,7 @@
 ## İş emri ve ödeme
 - Ana ekranda açık iş emirleri durur. "Ödeme al" ile istediğin tutarı yazarsın, sıradaki taksit, yarısı ve tamamı hazır düğmedir.
 - "İş emrini kapat" işi ana ekrandan çıkarır ve İşler bölümündeki "Yapılan" listesine kapanış tarihiyle yazar. Kalan borç alacaklarda durur.
+- Sabit gider, ödenmemiş harcama veya ustaya verilen iş girilirken "Günü gelince hatırlatılsın mı?" sorulur. Evet denirse ödeme günü saat 09.00'da, uygulamaya girmiş herkesin Android telefonuna bildirim gider. Satırdaki zil ile sonradan açılıp kapatılır.
 - "Hatırlat" günü gelen veya geçen ödeme için WhatsApp'ı hazır mesajla açar. Mesajı okuyup kendin gönderirsin.
 - Yanlış kapattığın işi açıp durumunu değiştirirsen yeniden güncel işlere döner.
 

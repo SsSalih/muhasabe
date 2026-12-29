@@ -62,6 +62,10 @@ CREATE INDEX ix_usta_odeme ON usta_odeme(usta_id);
 `, `
 ALTER TABLE alis ADD COLUMN acilis INTEGER NOT NULL DEFAULT 0;
 UPDATE alis SET acilis = 1 WHERE tedarikci_id IS NULL;
+`, `
+ALTER TABLE sabit_gider ADD COLUMN hatirlat INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ekstra_gider ADD COLUMN hatirlat INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE usta_isi ADD COLUMN hatirlat INTEGER NOT NULL DEFAULT 0;
 `];
 
 export function veritabaniAc(yol) {

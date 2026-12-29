@@ -181,6 +181,16 @@ export function alisAy(V, ay, kalan = alisKalan(V)) {
 }
 export const ustaIsiKalan = V => Object.assign({}, ...V.ustalar.map(u => borcDagit(V.ustaIsleri.filter(a => a.usta_id === u.id), V.ustaOdemeleri.filter(o => o.usta_id === u.id), a => a.tutar, 'usta_isi_id')));
 
+// ---- ödeme günü bildirimleri: hatırlatılması istenmiş, ödenmemiş ve günü 45 gün içinde gelecek ödemeler.
+// no, tarihi de içerir: gün değişirse yeniden bildirilir.
+export function hatirlatmalar(V) {
+  const son = new Date(Date.parse(V.bugun) + 45 * 864e5).toISOString().slice(0, 10), kalan = ustaIsiKalan(V), l = [];
+  for (const x of odenmemisSabit(V, son.slice(0, 7))) if (x.s.hatirlat) l.push([`s${x.s.id}`, x.vade, x.s.ad, x.plan]);
+  for (const e of V.ekstralar) if (e.hatirlat && canli(e) && !e.odeme_tarihi) l.push([`e${e.id}`, e.son_odeme, e.ad, e.tutar]);
+  for (const i of V.ustaIsleri) if (i.hatirlat && i.son_odeme && kalan[i.id] > 0) l.push([`u${i.id}`, i.son_odeme, `${V.ustalar.find(u => u.id === i.usta_id).ad}, ${i.ad}`, kalan[i.id]]);
+  return l.filter(x => x[1] <= son).sort((a, b) => a[1] < b[1] ? -1 : 1).map(([no, tarih, ad, tutar]) => ({ no: `${no}-${tarih}`, tarih, ad, tutar: paraYaz(tutar) }));
+}
+
 // ---- iş maliyeti ve ayın sonucu. Bütün tutarlar KDV hariçtir. İş, başladığı ayın geliridir.
 export function isMaliyet(V, is) {
   const malzeme = topla(V.cikislar.filter(c => c.is_id === is.id && canli(c)), c => c.maliyet), gider = topla(V.ekstralar.filter(e => e.is_id === is.id && canli(e)), e => e.tutar);

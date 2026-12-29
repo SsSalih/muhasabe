@@ -1,11 +1,13 @@
 package com.atolye.muhasebe;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
@@ -41,7 +43,7 @@ import java.nio.charset.StandardCharsets;
 
 /** Atölye sunucusundaki siteyi açar. Kayıtlar telefonda değil, sunucuda durur. */
 public class AnaEkran extends Activity {
-    private static final int DOSYA_YAZ = 1, KURMA_IZNI = 2;
+    private static final int DOSYA_YAZ = 1, KURMA_IZNI = 2, BILDIRIM_IZNI = 3;
     private static final long DENETIM_ARASI = 60 * 60 * 1000;
 
     private interface Kaynak { InputStream ac() throws IOException; }
@@ -77,7 +79,14 @@ public class AnaEkran extends Activity {
             return i.consumeSystemWindowInsets();
         });
         setContentView(dis);
+        Hatirlatma.kur(this);
         if (adres() == null) adresSor(null); else siteyiAc();
+    }
+
+    // Bildirime dokununca ana ekrandaki yapılacaklar görünür. Açık bir form varsa sayfa değişmez.
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (web != null && i.getBooleanExtra("yapilacak", false)) web.evaluateJavascript("document.querySelector('dialog[open]') || (location.hash = 'ana')", null);
     }
 
     private String adres() { return ayar.getString("adres", null); }
@@ -239,6 +248,9 @@ public class AnaEkran extends Activity {
             runOnUiThread(() -> kaydet(ad, () -> new ByteArrayInputStream(b)));
         }
         @JavascriptInterface public void adresDegistir() { runOnUiThread(() -> adresSor(null)); }
+        /** Site kayıtları her yüklediğinde çağrılır, böylece yeni girilen ödeme hemen listeye girer. */
+        @JavascriptInterface public void hatirlatmaYenile() { runOnUiThread(() -> Hatirlatma.yenile(AnaEkran.this, () -> runOnUiThread(AnaEkran.this::izinSor))); }
+        @JavascriptInterface public void bildirimDene() { runOnUiThread(AnaEkran.this::bildirimDene); }
         @JavascriptInterface public void guncellemeBak() { runOnUiThread(() -> AnaEkran.this.guncellemeBak(true)); }
     }
 
@@ -348,6 +360,26 @@ public class AnaEkran extends Activity {
                 seritYaz(tamam ? "Güncelleme indi: " + g.surum : "İndirilemedi. İnternetini kontrol et.", tamam ? "Kur" : "Yeniden dene");
             });
         }).start();
+    }
+
+    // ---- ödeme bildirimleri
+    /** İzin, ilk hatırlatmalı ödeme girilince bir kez istenir. */
+    private void izinSor() {
+        if (Build.VERSION.SDK_INT < 33 || isDestroyed() || Hatirlatma.izinVar(this) || !Hatirlatma.bekleyenVar(this) || ayar.getBoolean("izinSoruldu", false)) return;
+        ayar.edit().putBoolean("izinSoruldu", true).apply();
+        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, BILDIRIM_IZNI);
+    }
+
+    private void bildirimDene() {
+        if (Hatirlatma.izinVar(this)) { Hatirlatma.goster(this, "deneme", "Bildirimler açık", "Ödemelerin günü gelince buradan haber verilecek."); return; }
+        bildir("Bildirimlere izin ver, sonra yeniden dene.");
+        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+    }
+
+    @Override public void onRequestPermissionsResult(int istek, String[] izinler, int[] sonuclar) {
+        super.onRequestPermissionsResult(istek, izinler, sonuclar);
+        if (istek != BILDIRIM_IZNI) return;
+        if (Hatirlatma.izinVar(this)) Hatirlatma.yenile(this, null); else bildir("Ödeme bildirimi gelmeyecek. Ayarlar'daki Bildirimi dene ile açabilirsin.");
     }
 
     // ---- telefon davranışı

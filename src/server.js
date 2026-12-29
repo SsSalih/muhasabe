@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { islem, veritabaniAc } from './db.js';
+import { hatirlatmalar } from '../public/ortak.js';
 import * as D from './depo.js';
 import * as H from './hesap.js';
 import { yedekAdi, yedekAl, yedekler } from './yedek.js';
@@ -36,6 +37,7 @@ export function sunucuKur({ db, yedekKlasoru, yedekKopya, kurulumKodu, guvenliCe
     ['POST', /^\/api\/ekstra$/, (k, g) => D.ekstraEkle(db, k, g)],
     ['POST', /^\/api\/ekstra\/(\d+)\/ode$/, (k, g, id) => D.ekstraOde(db, k, id, g)],
     ['POST', /^\/api\/ekstra\/(\d+)\/iptal$/, (k, g, id) => D.ekstraIptal(db, k, id, g)],
+    ['POST', /^\/api\/hatirlat$/, (k, g) => D.hatirlatYaz(db, k, g)],
     ['POST', /^\/api\/malzeme$/, (k, g) => D.malzemeEkle(db, k, g)],
     ['PUT', /^\/api\/malzeme\/(\d+)$/, (k, g, id) => D.malzemeGuncelle(db, k, id, g)],
     ['POST', /^\/api\/tedarikci$/, (k, g) => D.tedarikciEkle(db, k, g)],
@@ -103,6 +105,7 @@ export function sunucuKur({ db, yedekKlasoru, yedekKopya, kurulumKodu, guvenliCe
     if (!kisi) throw new Hata('Oturum kapalı. Yeniden giriş yap.', 401);
     if (okuma) {
       if (yol === '/api/veri') return json({ kisi, ...D.hepsi(db), yedekHatasi: durum.yedekHatasi });
+      if (yol === '/api/hatirlatma') return json({ liste: hatirlatmalar(D.hepsi(db)) }); // telefon uygulaması okur
       let m = /^\/api\/is\/(\d+)\/gecmis$/.exec(yol);
       if (m) return json(D.gecmisGetir(db, Number(m[1])));
       if (yol === '/api/yedek') return json(yedekler(yedekKlasoru));

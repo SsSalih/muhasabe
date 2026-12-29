@@ -37,6 +37,7 @@ async function api(yol, g, { y = g ? 'POST' : 'GET', no } = {}) {
 async function yenile() {
   V = await api('veri'); V.isler = V.isler.map(i => O.isHesapla(i, V.bugun));
   H = O.ozet(V.isler, V.bugun);
+  window.AtolyeAndroid?.hatirlatmaYenile?.();
 }
 async function sonra(mesaj) { await yenile(); ciz(); if (mesaj) bildir(mesaj); }
 
@@ -353,7 +354,7 @@ function ayarlar() {
   yedekCiz(); yedekGetir();
   const yeniKisi = () => { const ad = girdi('ad'), s = girdi('sifre', { type: 'password', autocomplete: 'new-password' }); pencere('Kullanıcı ekle', [alan('Kullanıcı adı', ad), alan('Geçici şifre', s, 'En az 8 karakter. Kişi girdikten sonra kendi şifresini yazar.')], async no => { await api('kullanici', { ad: ad.value, sifre: s.value }, { no }); await sonra('Kullanıcı eklendi.'); }); };
   const sifre = () => { const e = girdi('eski', { type: 'password', autocomplete: 'current-password' }), y = girdi('yeni', { type: 'password', autocomplete: 'new-password' }), t = girdi('tekrar', { type: 'password', autocomplete: 'new-password' }); pencere('Şifremi değiştir', [alan('Şu anki şifren', e), alan('Yeni şifre', y, 'En az 8 karakter'), alan('Yeni şifre, bir daha', t)], async () => { if (y.value !== t.value) hataVer('Yeni şifreler aynı değil.'); await api('sifre', { eski: e.value, yeni: y.value }); bildir('Şifre değişti. Diğer cihazlardaki oturumların kapandı.'); }); };
-  return h('div', { class: 'yanyana' }, h('section', { class: 'p dar' }, h('div', { class: 'bas' }, h('h2', null, 'Kullanıcılar'), h('div', { class: 'dugmeler' }, window.AtolyeAndroid?.guncellemeBak && dugme('Güncelleme denetle', () => window.AtolyeAndroid.guncellemeBak(), 's'), window.AtolyeAndroid && dugme('Sunucu adresi', () => window.AtolyeAndroid.adresDegistir(), 's'), dugme('Şifremi değiştir', sifre, 's'), dugme('Kullanıcı ekle', yeniKisi, 's'))), kisiler),
+  return h('div', { class: 'yanyana' }, h('section', { class: 'p dar' }, h('div', { class: 'bas' }, h('h2', null, 'Kullanıcılar'), h('div', { class: 'dugmeler' }, window.AtolyeAndroid?.bildirimDene && dugme('Bildirimi dene', () => window.AtolyeAndroid.bildirimDene(), 's'), window.AtolyeAndroid?.guncellemeBak && dugme('Güncelleme denetle', () => window.AtolyeAndroid.guncellemeBak(), 's'), window.AtolyeAndroid && dugme('Sunucu adresi', () => window.AtolyeAndroid.adresDegistir(), 's'), dugme('Şifremi değiştir', sifre, 's'), dugme('Kullanıcı ekle', yeniKisi, 's'))), kisiler),
     h('section', { class: 'p dar' }, h('div', { class: 'bas' }, h('h2', null, 'Yedekler'), dugme('Şimdi yedek al', async e => { e.target.disabled = true; try { await api('yedek', {}); V.yedekHatasi = null; bildir('Yedek alındı.'); await yedekGetir(); } catch (x) { bildir(x.message); } finally { e.target.disabled = false; } }, 's')), h('p', { class: 'bilgi' }, 'Uygulama açıkken her gün bir yedek alınır. Yedekler bu bilgisayarda durur. Arada bir indirip başka bir yere de koy.'), liste));
 }
 
@@ -386,7 +387,7 @@ function ciz() {
 }
 
 function girisEkrani(kurulum) {
-  V = null; document.title = 'Giriş · Atölye muhasebe';
+  V = null; document.title = 'Giriş · Atölye muhasebe'; window.AtolyeAndroid?.hatirlatmaYenile?.();
   const kod = girdi('kod'), ad = girdi('ad', { autocomplete: 'username' }), s = girdi('sifre', { type: 'password', autocomplete: kurulum ? 'new-password' : 'current-password' }), t = girdi('tekrar', { type: 'password', autocomplete: 'new-password' }), hata = h('p', { class: 'hata', role: 'alert' }), b = h('button', { type: 'submit', class: 'b y' }, kurulum ? 'Hesabı oluştur' : 'Giriş yap');
   kok.replaceChildren(h('div', { class: 'giris' }, h('div', null, h('h1', null, 'Atölye', h('br'), 'muhasebe'), serit(1), h('p', { class: 'tanit' }, 'Cariler, işler, malzeme ve giderler tek yerde.')), h('form', { class: 'p', onsubmit: async e => {
     e.preventDefault(); b.disabled = true; hata.textContent = '';

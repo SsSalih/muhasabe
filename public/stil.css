@@ -105,7 +105,7 @@ dialog.onay{width:min(420px,calc(100vw - 24px))}dialog.onay p{margin-bottom:18px
  .cariler>.genis{order:-1}
  .giris{gap:24px}.giris h1{font-size:40px}.giris .serit{margin:18px 0 14px}
 }
-@media(max-width:480px){.gis .dugmeler{flex:1 1 100%}.gis .dugmeler .b{flex:1}.p{padding:16px}.satir.kir{flex-wrap:wrap}.satir.kir{justify-content:flex-start;gap:10px 8px;padding:14px 0}.satir.kir>.gen{order:-2;flex:1 1 60%}.satir.kir>.c{order:-1}.satir.kir>.para{margin-right:auto;font-size:17px}.satir.kir>.b{min-height:44px}}
+@media(max-width:480px){.gis .dugmeler{flex:1 1 100%}.gis .dugmeler .b{flex:1}.p{padding:16px}.satir.kir{flex-wrap:wrap}.satir.kir{justify-content:flex-start;gap:10px 8px;padding:14px 0}.satir.kir>.gen{order:-2;flex:1 1 50%}.satir.kir>.c,.satir.kir>.zil{order:-1}.satir.kir>.para{margin-right:auto;font-size:17px}.satir.kir>.b{min-height:44px}}
 /* Telefon: menü altta, başparmağın yetiştiği yerde */
 h2[tabindex]:focus{outline:0}.altmenu{display:none}
 .altpencere{width:min(560px,100vw);max-width:none;margin:auto auto 0;border-radius:16px 16px 0 0;padding:0}.altpencere>div{padding:22px 16px calc(20px + env(safe-area-inset-bottom))}
@@ -126,3 +126,4 @@ h2[tabindex]:focus{outline:0}.altmenu{display:none}
  dialog:not(.onay){width:100vw;max-width:none;margin:auto 0 0;border-radius:16px 16px 0 0}dialog:not(.onay,.altpencere){padding:22px 16px 0;max-height:calc(100dvh - 20px)}
  dialog:not(.onay) .alt{position:sticky;bottom:0;z-index:1;margin:6px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dfe6e4}.alt .b{flex:1;min-height:50px}
 }
+.zil{width:44px;padding:0!important;justify-content:center;color:#51625f}.zil[aria-pressed=true]{background:#d5e9ea;border-color:#0f3d44;color:#0f3d44}
