@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+
+def no = (System.getenv('SURUM_NO') ?: '1').toInteger()
+
+android {
+    namespace 'com.atolye.muhasebe'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.atolye.muhasebe'
+        minSdk 26
+        targetSdk 35
+        versionCode no
+        versionName "1.0.${no}"
+    }
+    buildTypes {
+        // Kalıcı imza anahtarı eklenene kadar derleyicinin kendi deneme anahtarıyla imzalanır.
+        release { minifyEnabled false; signingConfig signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

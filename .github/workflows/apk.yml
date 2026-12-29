@@ -1,0 +1,48 @@
+name: APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
+
+  apk:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+      - name: Derle
+        working-directory: android
+        env:
+          SURUM_NO: ${{ github.run_number }}
+        run: gradle --no-daemon lintRelease assembleRelease
+      - name: Kontrol et
+        run: |
+          mv android/app/build/outputs/apk/release/app-release.apk atolye-muhasebe.apk
+          T="$ANDROID_HOME/build-tools/35.0.0"
+          "$T/apksigner" verify --verbose atolye-muhasebe.apk
+          "$T/aapt2" dump badging atolye-muhasebe.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label:|launchable-activity|uses-permission)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: atolye-muhasebe-apk
+          path: atolye-muhasebe.apk
+          if-no-files-found: error
