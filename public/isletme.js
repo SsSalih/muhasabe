@@ -326,5 +326,5 @@ export function isletmeKur(K) {
       h('section', { class: 'p' }, h('h2', null, 'Son 6 ay'), h('div', { class: 'kaydir' }, h('table', { class: 't alti' }, h('thead', null, h('tr', null, ['Ay', 'Yapılan iş', 'Gider ve maliyet', 'Kâr'].map((x, i) => h('th', { scope: 'col', class: i && 'r' }, x)))), h('tbody', null, son6.map(x => h('tr', null, h('th', { scope: 'row' }, O.ayYaz(x.ay)), h('td', { class: 'r' }, O.paraYaz(x.ciro)), h('td', { class: 'r' }, O.paraYaz(x.ciro - x.kar)), h('td', { class: 'r' + (x.kar < 0 ? ' eksi' : '') }, O.paraYaz(x.kar)))))))),
       h('section', { class: 'p' }, h('h2', null, 'Excel için indir'), h('p', { class: 'bilgi' }, 'Dosyalar Excel ile açılır ve bütün kayıtları içerir.'), h('div', { class: 'dugmeler' }, Object.entries(CIKTI).map(([ad, fn]) => dugme(ad, fn)))));
   }
-  return { alislar, disIsler, malzeme, giderler, fiyat, rapor, isMaliyetKart, hedefKart, yapilacak, ozetSayilar, rozetler };
+  return { urunEkle, ekstraFormu, ustaIsiFormu, alislar, disIsler, malzeme, giderler, fiyat, rapor, isMaliyetKart, hedefKart, yapilacak, ozetSayilar, rozetler };
 }

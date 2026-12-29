@@ -127,9 +127,10 @@ function pencere(baslik, icerik, kaydet, { dugmeYazi = 'Kaydet', sinif = 'y' } =
     try { await kaydet(no); mesgul = false; d.close(); }
     catch (e) { hata.textContent = e.message; hata.scrollIntoView({ block: 'nearest' }); if (e.kod === 401) hata.append(' Bu pencereyi kapatınca giriş ekranı açılır.'); }
     finally { mesgul = onay.disabled = false; }
-  } }, h('h2', null, baslik), icerik, hata, h('div', { class: 'alt' }, dugme('Vazgeç', kapat), onay));
+  } }, h('h2', { tabindex: -1 }, baslik), icerik, hata, h('div', { class: 'alt' }, dugme('Vazgeç', kapat), onay));
   const d = h('dialog', { 'aria-label': baslik, oncancel: e => { e.preventDefault(); kapat(); }, onclose: () => { d.remove(); if (hata.textContent.startsWith('Oturum kapalı')) basla(); } }, form);
-  document.body.append(d); d.showModal(); form.querySelector('input:not([type=hidden]):not([type=radio]),select')?.focus();
+  document.body.append(d); d.showModal(); // Telefonda klavye kendiliğinden açılıp formu kapatmasın.
+  (matchMedia('(pointer:coarse)').matches ? form.querySelector('h2') : form.querySelector('input:not([type=hidden]):not([type=radio]),select'))?.focus();
   return d;
 }
 
@@ -358,13 +359,29 @@ function ayarlar() {
 
 const I = isletmeKur({ get V() { return V; }, ciz: () => ciz(), h, dugme, rozet, gun, kisiAd, musteri, bildir, api, sonra, yenile, girdi, secim, alan, paraGir, paraAl, sayiAl, hataVer, pencere, nedenSor, satir, bag, izgara, ikon, telBag });
 const EKRAN = { alis: ['Alışlar', I.alislar], dis: ['Dış işler', I.disIsler], malzeme: ['Malzeme', I.malzeme], gider: ['Giderler', I.giderler], fiyat: ['Fiyat önerisi', I.fiyat], rapor: ['Raporlar', I.rapor], ana: ['Ana ekran', ana], cari: ['Cariler', cariler], is: ['İşler', isler], fatura: ['Faturalar', faturalar], ayar: ['Ayarlar', ayarlar], defter: ['Defterden aktar', defterEkrani] };
+const SIMGE = { ana: 'ev', cari: 'kisiler', is: 'is', alis: 'sepet', dis: 'usta', malzeme: 'kutu', gider: 'cuzdan', fatura: 'fatura', fiyat: 'cetvel', rapor: 'rapor', ayar: 'ayar' };
+const cikis = async () => { try { await api('cikis', {}); defter = null; basla(); } catch (e) { bildir(e.message); } };
+// Telefonda alttan açılan liste. Seçilince önce kapanır, sonra işi yapar.
+function altPencere(baslik, liste, alt) {
+  const kapat = () => { if (d.open) d.close(); d.remove(); };
+  const d = h('dialog', { class: 'altpencere', 'aria-label': baslik, onclose: kapat, onclick: e => { if (e.target === d) kapat(); } }, h('div', null, h('h2', { tabindex: -1 }, baslik), h('div', { class: 'kutular' }, liste.map(([yazi, simge, yap, oz = {}]) => h('button', { type: 'button', class: oz.sinif, 'aria-current': oz.secili && 'page', onclick: () => { kapat(); yap(); } }, ikon(simge), h('span', null, yazi), oz.rozet > 0 && h('b', null, oz.rozet)))), alt?.(kapat)));
+  document.body.append(d); d.showModal(); d.querySelector('h2').focus();
+}
+const ekleMenu = () => altPencere('Ne ekleyeceksin?', [['Ödeme al', 'para', () => tahsilatFormu()], ['Yeni iş', 'is', () => isFormu()], ['Harcama', 'cuzdan', () => I.ekstraFormu()], ['Malzeme', 'kutu', () => I.urunEkle()], ['Müşteri', 'kisiler', () => musteriFormu()], ['Dışarıya iş', 'usta', () => I.ustaIsiFormu()]]);
+const ALTTA = ['ana', 'is', 'cari'];
+function altMenu(sec, rz) {
+  const diger = Object.keys(SIMGE).filter(k => !ALTTA.includes(k)), sayi = diger.reduce((t, k) => t + (rz[k] > 0 ? rz[k] : 0), 0);
+  const bag = k => h('a', { href: '#' + k, class: k === sec && 'secili', 'aria-current': k === sec && 'page' }, ikon(SIMGE[k]), h('span', null, EKRAN[k][0]), rz[k] > 0 && h('b', null, rz[k]));
+  const menu = () => altPencere('Menü', diger.map(k => [EKRAN[k][0], SIMGE[k], () => { location.hash = k; }, { rozet: rz[k], secili: k === sec, sinif: k === sec && 'secili' }]), kapat => h('div', { class: 'altkim' }, h('span', null, V.kisi.ad), dugme('Çıkış', () => { kapat(); cikis(); }, 's')));
+  return h('nav', { class: 'altmenu', 'aria-label': 'Alt menü' }, bag('ana'), bag('is'), h('button', { type: 'button', class: 'ekle', 'aria-label': 'Ekle', onclick: ekleMenu }, ikon('arti')), bag('cari'), h('button', { type: 'button', class: !ALTTA.includes(sec) && 'secili', onclick: menu }, ikon('menu'), h('span', null, 'Menü'), sayi > 0 && h('b', null, sayi)));
+}
 function ciz() {
   if (!V) return;
   const [y, id] = location.hash.slice(1).split('/'), ad = EKRAN[y] ? y : 'ana', [baslik, fn] = EKRAN[ad];
   document.title = `${baslik} · Atölye muhasebe`;
   const rz = { ...I.rozetler(), cari: new Set(H.bekleyen.filter(t => t.tarih < V.bugun).map(t => t.is.musteri_id)).size, fatura: H.kesilecek.length }, sec = ad === 'defter' ? 'cari' : ad, menuKay = kok.querySelector('.menu')?.scrollLeft || 0;
-  kok.replaceChildren(h('div', { class: 'duzen' }, h('aside', { class: 'yan' }, h('div', { class: 'logo' }, 'Atölye', h('br'), ' muhasebe'), h('nav', { class: 'menu', 'aria-label': 'Bölümler' }, ['ana', 'cari', 'is', 'alis', 'dis', 'malzeme', 'gider', 'fatura', 'fiyat', 'rapor', 'ayar'].map(k => h('a', { href: '#' + k, class: k === sec && 'secili', 'aria-current': k === sec && 'page' }, EKRAN[k][0], rz[k] > 0 && h('span', null, rz[k])))), h('div', { class: 'kim' }, V.kisi.ad, dugme('Çıkış', async () => { try { await api('cikis', {}); defter = null; basla(); } catch (e) { bildir(e.message); } }, 's'))),
-    h('main', null, V.yedekHatasi && h('div', { class: 'uyari', role: 'alert' }, 'Bugünün yedeği alınamadı. Ayarlar bölümünden yeniden dene.'), h('header', { class: 'ust' }, h('div', null, h('h1', null, baslik), h('div', { class: 'm' }, new Date(V.bugun + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }))), ['ana', 'is'].includes(ad) && h('div', { class: 'dugmeler' }, dugme('Yeni iş', () => isFormu()), dugme('Ödeme al', () => tahsilatFormu(), 'y'))), fn(+id))));
+  kok.replaceChildren(h('div', { class: 'duzen' }, h('aside', { class: 'yan' }, h('div', { class: 'logo' }, 'Atölye', h('br'), ' muhasebe'), h('nav', { class: 'menu', 'aria-label': 'Bölümler' }, ['ana', 'cari', 'is', 'alis', 'dis', 'malzeme', 'gider', 'fatura', 'fiyat', 'rapor', 'ayar'].map(k => h('a', { href: '#' + k, class: k === sec && 'secili', 'aria-current': k === sec && 'page' }, EKRAN[k][0], rz[k] > 0 && h('span', null, rz[k])))), h('div', { class: 'kim' }, V.kisi.ad, dugme('Çıkış', cikis, 's'))),
+    h('main', null, V.yedekHatasi && h('div', { class: 'uyari', role: 'alert' }, 'Bugünün yedeği alınamadı. Ayarlar bölümünden yeniden dene.'), h('header', { class: 'ust' }, h('div', null, h('h1', null, baslik), h('div', { class: 'm' }, new Date(V.bugun + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' }))), ['ana', 'is'].includes(ad) && h('div', { class: 'dugmeler' }, dugme('Yeni iş', () => isFormu()), dugme('Ödeme al', () => tahsilatFormu(), 'y'))), fn(+id)), altMenu(sec, rz)));
   kok.querySelector('.menu').scrollLeft = menuKay;
 }
 
