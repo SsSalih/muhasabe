@@ -56,3 +56,9 @@
 
 ## Teknik
 Node 22.13 veya üstü yeter, ek paket yoktur. Testler: `npm test`. Ayarlar: `PORT`, `HOST`, `VERI_KLASORU`, `YEDEK_KOPYA`, `GUVENLI_CEREZ=1` (yalnızca https arkasında).
+
+## Sunucuda çalıştırma
+Site sunucuda `~/muhasebe` klasöründe, Docker içinde çalışır. Komutlar o klasörde yazılır.
+- Durum: `docker compose ps`. Durdur: `docker compose down`. Aç: `docker compose up -d --build`
+- Kayıtlar `veri/muhasebe.db`, günlük yedekler `veri/yedek/` içindedir.
+- Yedeği geri yükleme: önce `docker compose down`, sonra `docker compose run --rm muhasebe node araclar/geri-yukle.js /veri/yedek/<dosya>`, sonra `docker compose up -d`

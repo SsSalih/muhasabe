@@ -12,9 +12,18 @@ android {
         versionCode no
         versionName "1.0.${no}"
     }
+    // Anahtar depoda durmaz, GitHub'ın gizli değerlerinden gelir. Hep aynı olmalı, yoksa telefon güncellemeyi kabul etmez.
+    signingConfigs {
+        yayin {
+            storeFile file(System.getenv('ANDROID_KEYSTORE_PATH') ?: 'yok.p12')
+            storeType 'pkcs12'
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('ANDROID_KEY_ALIAS')
+            keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+        }
+    }
     buildTypes {
-        // Kalıcı imza anahtarı eklenene kadar derleyicinin kendi deneme anahtarıyla imzalanır.
-        release { minifyEnabled false; signingConfig signingConfigs.debug }
+        release { minifyEnabled false; signingConfig signingConfigs.yayin }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

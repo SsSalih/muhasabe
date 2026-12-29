@@ -1,28 +1,27 @@
 name: APK
 
+# Yalnızca telefon uygulaması değişince yeni sürüm çıkar. Site değişiklikleri sunucudan gelir.
 on:
   push:
     branches: [main]
+    paths: ['android/**', '.github/workflows/apk.yml']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency: apk
 
 jobs:
-  test:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: npm test
-
   apk:
-    needs: test
     runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    env:
+      SURUM_NO: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -30,19 +29,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
-      - name: Derle
+      - name: Derle ve imzala
         working-directory: android
         env:
-          SURUM_NO: ${{ github.run_number }}
-        run: gradle --no-daemon lintRelease assembleRelease
+          ANAHTAR: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/imza.p12
+        run: |
+          [ -n "$ANAHTAR" ] || { echo "::error::İmza anahtarı eksik, sürüm çıkarılmadı."; exit 1; }
+          printf '%s' "$ANAHTAR" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          gradle --no-daemon lintRelease assembleRelease
       - name: Kontrol et
+        env:
+          BEKLENEN: ${{ vars.IMZA_SHA256 }}
         run: |
           mv android/app/build/outputs/apk/release/app-release.apk atolye-muhasebe.apk
           T="$ANDROID_HOME/build-tools/35.0.0"
-          "$T/apksigner" verify --verbose atolye-muhasebe.apk
-          "$T/aapt2" dump badging atolye-muhasebe.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-label:|launchable-activity|uses-permission)"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: atolye-muhasebe-apk
-          path: atolye-muhasebe.apk
-          if-no-files-found: error
+          "$T/apksigner" verify --print-certs atolye-muhasebe.apk | tee imza.txt
+          grep -qi "SHA-256 digest: $BEKLENEN" imza.txt || { echo "::error::İmza değişmiş, telefonlar bu sürümü kabul etmez."; exit 1; }
+          "$T/aapt2" dump badging atolye-muhasebe.apk | grep -E "^(package|uses-permission)"
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.$SURUM_NO" atolye-muhasebe.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Atölye Muhasebe 1.0.$SURUM_NO" \
+            --notes "Android uygulaması. Aşağıdaki atolye-muhasebe.apk dosyasını indirip kur. Uygulama yüklüyse güncelleme kendiliğinden haber verilir, eski sürümü silmek gerekmez."

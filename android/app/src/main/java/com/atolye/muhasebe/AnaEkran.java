@@ -7,6 +7,8 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -38,7 +40,8 @@ import java.nio.charset.StandardCharsets;
 
 /** Atölye sunucusundaki siteyi açar. Kayıtlar telefonda değil, sunucuda durur. */
 public class AnaEkran extends Activity {
-    private static final int DOSYA_YAZ = 1;
+    private static final int DOSYA_YAZ = 1, KURMA_IZNI = 2;
+    private static final long DENETIM_ARASI = 60 * 60 * 1000;
 
     private interface Kaynak { InputStream ac() throws IOException; }
 
@@ -46,20 +49,32 @@ public class AnaEkran extends Activity {
     private FrameLayout kok;
     private WebView web;
     private Kaynak bekleyen;
-    private boolean hataVar;
+    private boolean hataVar, iniyor;
+    private LinearLayout serit;
+    private Guncelleme yeni;
+    private long sonDenetim = -DENETIM_ARASI;
 
     @Override
     protected void onCreate(Bundle durum) {
         super.onCreate(durum);
         ayar = getSharedPreferences("ayar", MODE_PRIVATE);
         kok = new FrameLayout(this);
-        kok.setBackgroundColor(getColor(R.color.koyu));
+        serit = new LinearLayout(this);
+        serit.setGravity(Gravity.CENTER_VERTICAL);
+        serit.setBackgroundColor(0xFFFFF1C4);
+        serit.setPadding(dp(14), dp(6), dp(8), dp(6));
+        serit.setVisibility(View.GONE);
+        LinearLayout dis = new LinearLayout(this);
+        dis.setOrientation(LinearLayout.VERTICAL);
+        dis.setBackgroundColor(getColor(R.color.koyu));
+        dis.addView(serit, new LinearLayout.LayoutParams(-1, -2));
+        dis.addView(kok, new LinearLayout.LayoutParams(-1, 0, 1));
         // Sayfa durum çubuğunun, alt tuşların ve klavyenin altında kalmasın.
-        kok.setOnApplyWindowInsetsListener((v, i) -> {
+        dis.setOnApplyWindowInsetsListener((v, i) -> {
             v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
             return i.consumeSystemWindowInsets();
         });
-        setContentView(kok);
+        setContentView(dis);
         if (adres() == null) adresSor(null); else siteyiAc();
     }
 
@@ -215,13 +230,14 @@ public class AnaEkran extends Activity {
 
     private void bildir(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
-    /** Sitenin çağırabildiği iki iş. Bu sınıf yalnızca kendi sitemize açıktır. */
+    /** Sitenin çağırabildiği işler. Bu sınıf yalnızca kendi sitemize açıktır. */
     private class Kopru {
         @JavascriptInterface public void dosyaKaydet(String ad, String icerik) {
             byte[] b = icerik.getBytes(StandardCharsets.UTF_8);
             runOnUiThread(() -> kaydet(ad, () -> new ByteArrayInputStream(b)));
         }
         @JavascriptInterface public void adresDegistir() { runOnUiThread(() -> adresSor(null)); }
+        @JavascriptInterface public void guncellemeBak() { runOnUiThread(() -> AnaEkran.this.guncellemeBak(true)); }
     }
 
     // ---- dosya kaydetme: yeri kişi seçer, depolama izni gerekmez
@@ -254,6 +270,7 @@ public class AnaEkran extends Activity {
     @Override
     protected void onActivityResult(int istek, int sonuc, Intent veri) {
         super.onActivityResult(istek, sonuc, veri);
+        if (istek == KURMA_IZNI) { if (getPackageManager().canRequestPackageInstalls()) guncelle(); return; }
         Kaynak k = bekleyen;
         bekleyen = null;
         if (istek != DOSYA_YAZ || sonuc != RESULT_OK || veri == null || veri.getData() == null || k == null) return;
@@ -267,6 +284,65 @@ public class AnaEkran extends Activity {
             } catch (Exception e) { m = "Dosya kaydedilemedi. Yeniden dene."; }
             String soz = m;
             runOnUiThread(() -> bildir(soz));
+        }).start();
+    }
+
+    // ---- güncelleme
+    @Override protected void onResume() {
+        super.onResume();
+        if (SystemClock.elapsedRealtime() - sonDenetim >= DENETIM_ARASI) guncellemeBak(false);
+    }
+
+    private void guncellemeBak(boolean elle) {
+        if (iniyor) return;
+        sonDenetim = SystemClock.elapsedRealtime();
+        new Thread(() -> {
+            Guncelleme g = null;
+            boolean hata = false;
+            try { g = Guncelleme.ara(this); } catch (Exception e) { hata = true; }
+            Guncelleme bulunan = g;
+            boolean olmadi = hata;
+            runOnUiThread(() -> {
+                if (isDestroyed() || iniyor) return;
+                if (bulunan != null) { yeni = bulunan; seritYaz("Güncelleme mevcut: " + yeni.surum, "Güncelle"); }
+                else if (elle) bildir(olmadi ? "Güncelleme denetlenemedi. İnternetini kontrol et." : "Uygulama güncel: " + Guncelleme.kurulu(this).versionName);
+            });
+        }).start();
+    }
+
+    private void seritYaz(String soz, String dugme) {
+        serit.removeAllViews();
+        TextView t = yazi(soz, 16, 0xFF14211F);
+        t.setPadding(0, dp(8), dp(8), dp(8));
+        serit.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        if (dugme != null) {
+            serit.addView(dugme(dugme, true, this::guncelle));
+            Button k = dugme("Sonra", false, () -> serit.setVisibility(View.GONE));
+            serit.addView(k);
+        }
+        serit.setVisibility(View.VISIBLE);
+    }
+
+    private void guncelle() {
+        if (yeni == null || iniyor) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            bildir("Bir kez izin ver, sonra geri dön: bu kaynaktan yüklemeye izin ver.");
+            try { startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), KURMA_IZNI); }
+            catch (Exception e) { bildir("İzin ekranı açılamadı. Telefon ayarlarından bilinmeyen uygulama yüklemeye izin ver."); }
+            return;
+        }
+        iniyor = true;
+        Guncelleme g = yeni;
+        seritYaz("İndiriliyor…", null);
+        new Thread(() -> {
+            boolean oldu = false;
+            try { g.indirKur(getApplicationContext(), y -> runOnUiThread(() -> { if (iniyor) seritYaz("İndiriliyor… %" + y, null); })); oldu = true; } catch (Exception e) { /* aşağıda söylenir */ }
+            boolean tamam = oldu;
+            runOnUiThread(() -> {
+                iniyor = false;
+                // Kurulum ekranında vazgeçilirse düğme yerinde kalsın.
+                seritYaz(tamam ? "Güncelleme indi: " + g.surum : "İndirilemedi. İnternetini kontrol et.", tamam ? "Kur" : "Yeniden dene");
+            });
         }).start();
     }
 

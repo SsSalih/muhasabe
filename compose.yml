@@ -1,0 +1,28 @@
+# Sunucuda .env dosyasına ADRES=<sunucunun Tailscale IP'si> yazılır.
+# Site yalnızca o adresi dinler. Tailscale açılışta gecikirse kapsayıcı yeniden dener.
+name: muhasebe
+services:
+  muhasebe:
+    build: .
+    image: atolye-muhasebe
+    container_name: muhasebe
+    restart: unless-stopped
+    init: true
+    network_mode: host
+    user: "1000:1000"
+    environment:
+      HOST: ${ADRES:?.env dosyasina ADRES yaz}
+      PORT: "4100"
+    volumes:
+      - ./veri:/veri
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    logging: { driver: json-file, options: { max-size: 5m, max-file: "3" } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch(`http://$${process.env.HOST}:4100/api/durum`).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s

@@ -8,9 +8,11 @@ Mobilya atölyesi için cari, iş, malzeme, gider ve borç takibi. Web sitesi ve
 
 Kullanım: [KULLANIM.md](KULLANIM.md)
 
-## APK
-Her gönderimde GitHub Actions APK'yı derler. **Actions → APK → son çalışma → Artifacts** bölümünden `atolye-muhasebe-apk` indirilir.
+## Android uygulamasını indir
+**[Son sürümü indir](https://github.com/SsSalih/muhasabe/releases/latest/download/atolye-muhasebe.apk)** · [Bütün sürümler](https://github.com/SsSalih/muhasabe/releases)
 
-Şimdilik her derleme geçici bir anahtarla imzalanır. Yeni sürümü kurmadan önce eskisini telefondan kaldırmak gerekir, kayıtlar sunucuda olduğu için kaybolmaz.
+Yeni sürüm çıkınca uygulama "Güncelleme mevcut" der. **Güncelle**'ye dokununca buradan indirir ve kurulumu açar. Eski sürümü silmek gerekmez.
+
+`android/` klasörü her değişip `main` dalına gönderildiğinde GitHub Actions yeni sürümü imzalayıp yayınlar.
 
 Müşteri kayıtları (`veri/`) bu depoya eklenmez.
